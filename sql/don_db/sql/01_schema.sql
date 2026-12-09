@@ -1,7 +1,4 @@
 -- ЛР4, вариант 12. Номера E1–E17 
--- Цены: рубли за единицу; количества: единицы товара, до 3 дробных знаков.
--- ON UPDATE CASCADE распространяет изменение идентификатора на ссылки.
--- RESTRICT запрещает удаление используемых справочных объектов/договоров.
 
 -- E11 Должность
 CREATE TABLE don.position (
@@ -226,6 +223,3 @@ CREATE TABLE don.supplier_offer (
     PRIMARY KEY (supplier_id, product_id),
     CONSTRAINT offer_price CHECK (current_supply_price > 0 AND current_supply_price < 10000000000)
 );
-
--- Пользовательские индексы для оптимизации добавляются отдельно в ЛР7.
--- Сейчас используются индексы PK/UNIQUE, автоматически созданные PostgreSQL.

@@ -1,8 +1,3 @@
-"""
-Генерируется SQL; подключения к PostgreSQL этот скрипт не делает.
-Деньги/количества вычисляются через Decimal, поэтому нет ошибок float.
-"""
-
 import argparse
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -91,11 +86,7 @@ def generate_enterprises(writer, scale):
 
 
 def generate_agreements(writer, supplier_count, active_products, product_count, scale, months, start, rng):
-    """Договоры через 60 дней, действие 46 календарных дней: пересечений нет.
 
-    Есть повторные поставки, опоздания и недопоставки. Последний период открыт
-    на дату снимка, чтобы были как завершённые, так и незавершённые договоры.
-    """
     snapshot = start + timedelta(days=months * 30 + 15)
     agreements, lines, invoices, invoice_lines, receipt_events = [], [], [], [], []
     last_by_supplier, offers = {}, {}
@@ -123,7 +114,7 @@ def generate_agreements(writer, supplier_count, active_products, product_count, 
             goods = [((supplier_id - 1) * 3 + j) % active_products + 1 for j in range(3)]
             quantities, prices = {}, {}
             for product_id in goods:
-                # За периоды цена меняется: данные подходят для LAG/LEAD в ЛР5.
+
                 price = (Decimal(100 + product_id * 3 + supplier_id % 11)
                          + Decimal(offset // 60 * 5) + Decimal(rng.randint(0, 99))/100)
                 ordered = Decimal(rng.randint(80, 160))
@@ -149,12 +140,12 @@ def generate_agreements(writer, supplier_count, active_products, product_count, 
                     invoice_lines.append((number, product_id, quantity))
                     receipt_events.append((receipt_day, number, product_id, quantity, prices[product_id]))
 
-    # Предложения также существуют у поставщиков без договоров.
+
     for supplier_id in range(1, supplier_count + 1):
         for j in range(3):
             product_id = ((supplier_id - 1) * 3 + j) % active_products + 1
             offers.setdefault((supplier_id, product_id), Decimal(110 + product_id * 3))
-    # Остальные товары зарегистрированы как предложения, но ещё не закупались.
+
     for product_id in range(active_products + 1, product_count + 1):
         offers[supplier_count, product_id] = Decimal(110 + product_id * 3)
 
@@ -171,16 +162,12 @@ def generate_agreements(writer, supplier_count, active_products, product_count, 
 
 
 def generate_outgoing(writer, receipt_events, enterprise_count, enterprise_categories, scale, snapshot, rng):
-    """Проходим события по датам: цена учитывает только уже поступивший товар.
 
-    После поступления передаём 25% и списываем 5% его количества. Таким образом,
-    даже на промежуточные даты расход не превышает поступления.
-    """
     max_prices = {}
     dispatchers = list(range(3, 8 * scale + 1, 4))
     warehouse_staff = list(range(2, 8 * scale + 1, 4))
     transfers, transfer_lines, writeoffs, writeoff_lines = [], [], [], []
-    # Сначала все поступления даты, затем передачи: соответствует дневной точности FA.
+
     by_day = {}
     for event in receipt_events:
         by_day.setdefault(event[0], []).append(event)
@@ -194,7 +181,7 @@ def generate_outgoing(writer, receipt_events, enterprise_count, enterprise_categ
             category = (product_id - 1) % 6 + 1
             eligible = [i for i in range(1, enterprise_count + 1)
                         if i % 2 or category in enterprise_categories[i]]
-            # Последнее предприятие оставляем без передач для LEFT JOIN.
+
             eligible = [i for i in eligible if i != enterprise_count]
             enterprise_id = rng.choice(eligible)
             number = f"ПР-{counter:09d}"
@@ -202,7 +189,7 @@ def generate_outgoing(writer, receipt_events, enterprise_count, enterprise_categ
             sale_price = (max_prices[product_id] * Decimal("1.20")).quantize(Decimal("0.01"))
             transfers.append((number, enterprise_id, rng.choice(dispatchers), datetime.combine(day, time(12))))
             transfer_lines.append((number, product_id, transferred, sale_price))
-            # Списания включают стандартные и нестандартную причину.
+
             reason = (counter - 1) % 4 + 1
             writeoffs.append((counter, reason, rng.choice(warehouse_staff),
                               "Повреждение тестовой упаковки при переучёте" if reason == 4 else None, day))
@@ -238,7 +225,6 @@ def main():
         parser.error("--scale должен быть от 1 до 1000")
     if not 4 <= args.months <= 60:
         parser.error("--months должен быть от 4 до 60")
-    # Проверяем диапазон дат до открытия/перезаписи выходного файла.
     try:
         snapshot = args.start_date + timedelta(days=args.months * 30 + 60)
     except OverflowError:

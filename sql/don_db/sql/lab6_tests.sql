@@ -1,4 +1,3 @@
--- Все тестовые строки откатываются в конце файла.
 BEGIN ISOLATION LEVEL READ COMMITTED;
 SET LOCAL plpgsql.check_asserts = on;
 

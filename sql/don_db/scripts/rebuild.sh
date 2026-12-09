@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-# Запускается обычным пользователем WSL; sudo используется только для psql/createdb.
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -73,14 +71,12 @@ mkdir -p -- "$PROJECT_DIR/generated" "$PROJECT_DIR/results"
 python3 "$PROJECT_DIR/scripts/generate_data.py" --scale "$SCALE" --seed "$SEED" \
     --months "$MONTHS" --start-date "$START_DATE" --output "$PROJECT_DIR/generated/test_data.sql"
 
-# Собираем весь SQL до изменения базы: отсутствующий файл не должен привести
-# к выполнению одного reset и последующему COMMIT пустой схемы.
+
 BUILD_SQL="$PROJECT_DIR/generated/rebuild.sql"
 cat -- "$PROJECT_DIR/sql/00_reset.sql" "$PROJECT_DIR/sql/01_schema.sql" \
     "$PROJECT_DIR/sql/02_seed.sql" "$PROJECT_DIR/generated/test_data.sql" \
     "$PROJECT_DIR/sql/03_views.sql" "$PROJECT_DIR/sql/04_checks.sql" > "$BUILD_SQL.tmp"
-# Тестовые нарушения добавляются после проверки обычных данных.
-# Все операции остаются внутри одной транзакции пересоздания схемы.
+
 if [[ "$EARLY_TRANSFERS" == true ]]; then
     cat >> "$BUILD_SQL.tmp" <<'EARLY_SQL'
 -- Намеренные ранние передачи для демонстрации запроса 3 ЛР5.
@@ -143,9 +139,7 @@ if [[ "$EXISTS" != 1 ]]; then
 fi
 
 echo "Пересоздаётся схема don в базе $DB_NAME. Её старые данные будут удалены."
-# stdin позволяет работать из папок Windows с пробелами/кириллицей, без прав
-# чтения файлов проекта для системного пользователя postgres.
-# -f - и -1 объединяют все команды в одну транзакцию; ошибка вызывает ROLLBACK.
+
 "${PSQL[@]}" -d "$DB_NAME" --single-transaction -f - < "$BUILD_SQL" 2>&1 \
     | tee "$PROJECT_DIR/results/rebuild.log"
 
